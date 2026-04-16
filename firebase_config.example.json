@@ -1,0 +1,7 @@
+{
+  "FIREBASE_ANDROID_API_KEY": "your_android_api_key_here",
+  "FIREBASE_ANDROID_APP_ID": "your_android_app_id_here",
+  "FIREBASE_IOS_API_KEY": "your_ios_api_key_here",
+  "FIREBASE_IOS_APP_ID": "your_ios_app_id_here",
+  "FIREBASE_IOS_CLIENT_ID": "your_ios_client_id_here"
+}
