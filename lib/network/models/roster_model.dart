@@ -26,21 +26,97 @@ class RosterShift {
   });
 
   factory RosterShift.fromJson(Map<String, dynamic> json) {
+    final dutyPlan = _asMap(json['dutyPlan']);
+    final user = _asMap(json['user']);
+    final userLocation = _asMap(user?['location']);
+    final startTime = _parseDateTime(
+      json['startTime'] ?? json['startDate'] ?? dutyPlan?['startDateTime'],
+    );
+    final endTime = _parseDateTime(
+      json['endTime'] ?? json['endDate'] ?? dutyPlan?['endDateTime'],
+      fallback: startTime,
+    );
+
     return RosterShift(
       id: json['id']?.toString() ?? '',
       userId: json['userId']?.toString() ?? '',
-      date: DateTime.tryParse(json['date']?.toString() ?? '') ?? DateTime.now(),
-      startTime: DateTime.tryParse(json['startTime']?.toString() ?? '') ??
-          DateTime.now(),
-      endTime: DateTime.tryParse(json['endTime']?.toString() ?? '') ??
-          DateTime.now(),
-      location: json['location']?.toString() ?? '',
-      status: json['status']?.toString() ?? 'draft',
-      notes: json['notes']?.toString(),
+      date: _parseDateTime(
+        json['date'] ?? json['startDate'] ?? dutyPlan?['startDateTime'],
+        fallback: startTime,
+      ),
+      startTime: startTime,
+      endTime: endTime,
+      location: _firstString([
+        json['location'],
+        json['locationName'],
+        userLocation?['name'],
+        user?['locationName'],
+      ], fallback: 'Location not assigned'),
+      status: _firstString([
+        json['status'],
+        json['type'],
+      ], fallback: 'scheduled'),
+      notes: _stringOrNull(json['notes'] ?? dutyPlan?['description']),
       vehicleName: json['vehicleName']?.toString(),
-      timeTrackingId: json['timeTrackingId']?.toString(),
-      isPublicHoliday: json['isPublicHoliday'] == true,
+      timeTrackingId: _stringOrNull(
+        json['timeTrackingId'] ?? dutyPlan?['timeTrackingId'],
+      ),
+      isPublicHoliday: _parseBool(json['isPublicHoliday']),
     );
+  }
+
+  static Map<String, dynamic>? _asMap(dynamic value) {
+    if (value is Map<String, dynamic>) {
+      return value;
+    }
+
+    if (value is Map) {
+      return value.map((key, value) => MapEntry(key.toString(), value));
+    }
+
+    return null;
+  }
+
+  static DateTime _parseDateTime(dynamic value, {DateTime? fallback}) {
+    if (value is DateTime) {
+      return value;
+    }
+
+    if (value != null) {
+      final parsed = DateTime.tryParse(value.toString());
+
+      if (parsed != null) {
+        return parsed;
+      }
+    }
+
+    return fallback ?? DateTime.now();
+  }
+
+  static String _firstString(List<dynamic> values, {required String fallback}) {
+    for (final value in values) {
+      final text = _stringOrNull(value);
+
+      if (text != null) {
+        return text;
+      }
+    }
+
+    return fallback;
+  }
+
+  static String? _stringOrNull(dynamic value) {
+    final text = value?.toString().trim();
+
+    if (text == null || text.isEmpty || text == 'null') {
+      return null;
+    }
+
+    return text;
+  }
+
+  static bool _parseBool(dynamic value) {
+    return value == true || value?.toString().toLowerCase() == 'true';
   }
 
   String get timeRange {

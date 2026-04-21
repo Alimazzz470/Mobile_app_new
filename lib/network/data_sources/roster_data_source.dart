@@ -11,36 +11,77 @@ class RosterDataSource {
     required DateTime fromDate,
     required DateTime toDate,
   }) async {
-    try {
-      final res = await _apiClient.get(
-        ApiConfig.getMyRoster(
-            params: QueryParams(
-          fromDate: fromDate.toIso8601String(),
-          toDate: toDate.toIso8601String(),
-        )),
-      );
+    final res = await _apiClient.get(
+      ApiConfig.getMyRoster(
+        params: QueryParams(
+          fromDate: _dateOnly(fromDate),
+          toDate: _dateOnly(toDate),
+          limit: 50,
+        ),
+      ),
+    );
 
-      if (res?.data is Map && res?.data['data'] is List) {
-        final list = res!.data['data'] as List;
-        return list
-            .map((e) => RosterShift.fromJson(e as Map<String, dynamic>))
-            .toList();
-      }
-      return [];
-    } catch (e) {
-      return [];
-    }
+    return _extractList(
+      res?.data,
+    ).map((item) => RosterShift.fromJson(_asStringKeyMap(item))).toList();
   }
 
   Future<RosterShift?> getShiftDetail(String shiftId) async {
-    try {
-      final res = await _apiClient.get(ApiConfig.getRosterShiftDetail(shiftId));
-      if (res?.data is Map) {
-        return RosterShift.fromJson(res!.data as Map<String, dynamic>);
-      }
-      return null;
-    } catch (e) {
+    final res = await _apiClient.get(ApiConfig.getRosterShiftDetail(shiftId));
+    final payload = res?.data;
+    final item = payload is Map && payload['data'] is Map
+        ? payload['data']
+        : payload;
+
+    if (item is! Map) {
       return null;
     }
+
+    return RosterShift.fromJson(_asStringKeyMap(item));
+  }
+
+  List<dynamic> _extractList(dynamic payload) {
+    if (payload is List) {
+      return payload;
+    }
+
+    if (payload is Map) {
+      final data = payload['data'];
+
+      if (data is List) {
+        return data;
+      }
+
+      if (data is Map && data['data'] is List) {
+        return data['data'] as List;
+      }
+
+      if (payload['items'] is List) {
+        return payload['items'] as List;
+      }
+    }
+
+    throw const FormatException(
+      'Roster response did not contain a schedule list.',
+    );
+  }
+
+  Map<String, dynamic> _asStringKeyMap(dynamic value) {
+    if (value is Map<String, dynamic>) {
+      return value;
+    }
+
+    if (value is Map) {
+      return value.map((key, value) => MapEntry(key.toString(), value));
+    }
+
+    throw const FormatException('Roster item has an invalid format.');
+  }
+
+  String _dateOnly(DateTime value) {
+    final month = value.month.toString().padLeft(2, '0');
+    final day = value.day.toString().padLeft(2, '0');
+
+    return '${value.year}-$month-$day';
   }
 }

@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart';
+
 import '../core/dto/query_params.dart';
 
 enum AppEnvironment {
@@ -6,16 +8,23 @@ enum AppEnvironment {
   development,
 }
 
-/// Defaults to production for safety.
-/// Override with --dart-define=APP_ENVIRONMENT=development
-const String _defaultEnv = String.fromEnvironment(
+/// Release builds default to production. Debug and profile builds default to
+/// local development so the Android emulator can reach the backend at 10.0.2.2.
+/// Override with --dart-define=APP_ENVIRONMENT=production|staging|development.
+const String _environmentOverride = String.fromEnvironment(
   'APP_ENVIRONMENT',
-  defaultValue: 'production',
+  defaultValue: '',
 );
 
 AppEnvironment get currentEnvironment {
+  if (_environmentOverride.trim().isEmpty) {
+    return kReleaseMode
+        ? AppEnvironment.production
+        : AppEnvironment.development;
+  }
+
   return AppEnvironment.values.firstWhere(
-    (environment) => environment.name == _defaultEnv.toLowerCase(),
+    (environment) => environment.name == _environmentOverride.toLowerCase(),
     orElse: () => AppEnvironment.production,
   );
 }

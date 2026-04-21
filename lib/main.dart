@@ -19,7 +19,11 @@ Future<void> main() async {
   await EasyLocalization.ensureInitialized();
   await ScreenUtil.ensureScreenSize();
 
-  await SharedPreferencesHelper.init();
+  try {
+    await SharedPreferencesHelper.init();
+  } catch (e) {
+    debugPrint('Shared preferences bootstrap failed: $e');
+  }
 
   try {
     await Firebase.initializeApp(

@@ -17,12 +17,19 @@ class RosterPage extends ConsumerWidget {
         title: const Text('Duty Roster'),
         backgroundColor: PRIMARY_COLOR,
         foregroundColor: Colors.white,
+        actions: [
+          IconButton(
+            tooltip: 'Refresh roster',
+            onPressed: () => ref.invalidate(rosterScheduleProvider),
+            icon: const Icon(Icons.refresh),
+          ),
+        ],
       ),
       body: scheduleAsync.when(
         data: (shifts) {
           if (shifts.isEmpty) {
-            return const Center(
-              child: Text('No duty plan assigned'),
+            return _RosterEmptyState(
+              onRetry: () => ref.invalidate(rosterScheduleProvider),
             );
           }
 
@@ -37,15 +44,92 @@ class RosterPage extends ConsumerWidget {
         },
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (e, _) => Center(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Icon(Icons.error, size: 48, color: Colors.red),
-              const SizedBox(height: 16),
-              Text('Error: $e'),
-            ],
+          child: _RosterErrorState(
+            error: e,
+            onRetry: () => ref.invalidate(rosterScheduleProvider),
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _RosterEmptyState extends StatelessWidget {
+  final VoidCallback onRetry;
+
+  const _RosterEmptyState({required this.onRetry});
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Padding(
+        padding: EdgeInsets.all(24.w),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              Icons.event_busy_outlined,
+              size: 48.w,
+              color: SECONDARY_TEXT_COLOR,
+            ),
+            SizedBox(height: 14.h),
+            Text(
+              'No duty plan assigned',
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 18.sp, fontWeight: FontWeight.w800),
+            ),
+            SizedBox(height: 8.h),
+            Text(
+              'If your roster was just created, refresh once to load the latest schedule.',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: SECONDARY_TEXT_COLOR, fontSize: 13.sp),
+            ),
+            SizedBox(height: 18.h),
+            FilledButton.icon(
+              onPressed: onRetry,
+              icon: const Icon(Icons.refresh),
+              label: const Text('Refresh'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _RosterErrorState extends StatelessWidget {
+  final Object error;
+  final VoidCallback onRetry;
+
+  const _RosterErrorState({required this.error, required this.onRetry});
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: EdgeInsets.all(24.w),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(Icons.error_outline, size: 48.w, color: Colors.red.shade600),
+          SizedBox(height: 14.h),
+          Text(
+            'Roster could not load',
+            textAlign: TextAlign.center,
+            style: TextStyle(fontSize: 18.sp, fontWeight: FontWeight.w800),
+          ),
+          SizedBox(height: 8.h),
+          Text(
+            error.toString(),
+            textAlign: TextAlign.center,
+            style: TextStyle(color: SECONDARY_TEXT_COLOR, fontSize: 12.sp),
+          ),
+          SizedBox(height: 18.h),
+          FilledButton.icon(
+            onPressed: onRetry,
+            icon: const Icon(Icons.refresh),
+            label: const Text('Try again'),
+          ),
+        ],
       ),
     );
   }
@@ -78,10 +162,7 @@ class _ShiftCard extends StatelessWidget {
             children: [
               Text(
                 '${shift.date.day}/${shift.date.month}/${shift.date.year}',
-                style: TextStyle(
-                  fontWeight: FontWeight.bold,
-                  fontSize: 16.sp,
-                ),
+                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16.sp),
               ),
               const Spacer(),
               if (shift.isPublicHoliday)
@@ -118,14 +199,17 @@ class _ShiftCard extends StatelessWidget {
               Expanded(
                 child: Text(
                   shift.location,
-                  style: TextStyle(color: SECONDARY_TEXT_COLOR),
+                  style: const TextStyle(color: SECONDARY_TEXT_COLOR),
                 ),
               ),
             ],
           ),
           if (shift.notes != null && shift.notes!.isNotEmpty) ...[
             SizedBox(height: 8.h),
-            Text(shift.notes!, style: TextStyle(color: SECONDARY_TEXT_COLOR)),
+            Text(
+              shift.notes!,
+              style: const TextStyle(color: SECONDARY_TEXT_COLOR),
+            ),
           ],
         ],
       ),

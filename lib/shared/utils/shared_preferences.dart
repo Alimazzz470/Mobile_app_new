@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -17,7 +18,14 @@ class SharedPreferencesHelper {
   static SharedPreferences? _preferences;
 
   static Future<void> init() async {
-    _preferences ??= await SharedPreferences.getInstance();
+    if (_preferences != null) return;
+
+    try {
+      _preferences = await SharedPreferences.getInstance();
+    } catch (e) {
+      debugPrint('SharedPreferences init failed: $e');
+      _preferences = null;
+    }
   }
 
   /// Returns the shared preferences instance, or null if not yet initialized.
@@ -36,12 +44,21 @@ class SharedPreferencesHelper {
   /// Synchronized access to preferences with auto-init.
   /// Returns null if initialization fails.
   static Future<T?> withPrefs<T>(Future<T?> Function(SharedPreferences prefs) action) async {
-    _preferences ??= await SharedPreferences.getInstance();
-    return action(_preferences!);
+    await init();
+    final prefs = _preferences;
+    if (prefs == null) return null;
+    return action(prefs);
   }
 
   Future<void> clear() async {
-    final prefs = _preferences ?? await SharedPreferences.getInstance();
-    await prefs.clear();
+    await init();
+    final prefs = _preferences;
+    if (prefs == null) return;
+
+    try {
+      await prefs.clear();
+    } catch (e) {
+      debugPrint('SharedPreferences clear failed: $e');
+    }
   }
 }

@@ -1,4 +1,6 @@
 import 'package:easy_localization/easy_localization.dart';
+import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
@@ -27,6 +29,7 @@ class SignInPage extends ConsumerStatefulWidget {
 
 class _SignInScreenState extends ConsumerState<SignInPage> {
   late final GlobalKey<FormState> _formKey;
+  late Future<_BackendStatus> _backendStatusFuture;
 
   String? _username;
   String? _password;
@@ -35,6 +38,7 @@ class _SignInScreenState extends ConsumerState<SignInPage> {
   void initState() {
     super.initState();
     _formKey = GlobalKey<FormState>();
+    _backendStatusFuture = _loadBackendStatus();
   }
 
   @override
@@ -178,6 +182,37 @@ class _SignInScreenState extends ConsumerState<SignInPage> {
                                     height: 1.45,
                                   ),
                             ),
+                            if (!kReleaseMode) ...[
+                              const VerticalSpace(space: 10),
+                              Text(
+                                'Server: $BASE_URL',
+                                style: Theme.of(context)
+                                    .primaryTextTheme
+                                    .bodySmall!
+                                    .copyWith(
+                                      color: SECONDARY_TEXT_COLOR,
+                                      fontSize: 11.sp,
+                                    ),
+                              ),
+                            ],
+                            const VerticalSpace(space: 10),
+                            FutureBuilder<_BackendStatus>(
+                              future: _backendStatusFuture,
+                              builder: (context, snapshot) {
+                                final status =
+                                    snapshot.data ?? _BackendStatus.loading();
+
+                                return _BackendStatusCard(
+                                  status: status,
+                                  onRefresh: () {
+                                    setState(() {
+                                      _backendStatusFuture =
+                                          _loadBackendStatus();
+                                    });
+                                  },
+                                );
+                              },
+                            ),
                             const VerticalSpace(space: 28),
                             PrimaryTextField(
                               label: LocaleKeys.enter_email.tr(),
@@ -280,6 +315,156 @@ class _SignInScreenState extends ConsumerState<SignInPage> {
             ),
           ),
         ),
+      ),
+    );
+  }
+
+  Future<_BackendStatus> _loadBackendStatus() async {
+    final dio = Dio(
+      BaseOptions(
+        connectTimeout: const Duration(seconds: 8),
+        receiveTimeout: const Duration(seconds: 8),
+        validateStatus: (status) => status != null && status < 500,
+        headers: {'X-Timezone': 'Europe/Vienna'},
+      ),
+    );
+
+    try {
+      final response = await dio.get('$BASE_URL/health');
+
+      if (response.statusCode == 200) {
+        return const _BackendStatus(
+          label: 'Backend reachable',
+          detail: 'The login API is reachable from this device.',
+          color: Color(0xFF0D9F6E),
+          icon: Icons.cloud_done_outlined,
+        );
+      }
+
+      return _BackendStatus(
+        label: 'Backend responded unexpectedly',
+        detail:
+            'Status ${response.statusCode}: ${response.statusMessage ?? 'Unknown'}',
+        color: const Color(0xFFC67B00),
+        icon: Icons.cloud_queue_outlined,
+      );
+    } on DioException catch (error) {
+      return _BackendStatus(
+        label: 'Backend not reachable',
+        detail: error.message ?? 'Connection failed before login.',
+        color: const Color(0xFFD14343),
+        icon: Icons.cloud_off_outlined,
+      );
+    } catch (error) {
+      return _BackendStatus(
+        label: 'Backend check failed',
+        detail: error.toString(),
+        color: const Color(0xFFD14343),
+        icon: Icons.error_outline,
+      );
+    } finally {
+      dio.close();
+    }
+  }
+}
+
+class _BackendStatus {
+  final String label;
+  final String detail;
+  final Color color;
+  final IconData icon;
+  final bool isLoading;
+
+  const _BackendStatus({
+    required this.label,
+    required this.detail,
+    required this.color,
+    required this.icon,
+    this.isLoading = false,
+  });
+
+  factory _BackendStatus.loading() => const _BackendStatus(
+        label: 'Checking backend',
+        detail: 'Testing the login server connection for this device.',
+        color: Color(0xFF5A6672),
+        icon: Icons.sync,
+        isLoading: true,
+      );
+}
+
+class _BackendStatusCard extends StatelessWidget {
+  final _BackendStatus status;
+  final VoidCallback onRefresh;
+
+  const _BackendStatusCard({
+    required this.status,
+    required this.onRefresh,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: EdgeInsets.symmetric(horizontal: 14.w, vertical: 12.h),
+      decoration: BoxDecoration(
+        color: status.color.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(18.r),
+        border: Border.all(color: status.color.withValues(alpha: 0.22)),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: EdgeInsets.only(top: 2.h),
+            child: Icon(
+              status.icon,
+              size: 18.w,
+              color: status.color,
+            ),
+          ),
+          const HorizontalSpace(space: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  status.label,
+                  style:
+                      Theme.of(context).primaryTextTheme.bodyMedium!.copyWith(
+                            color: status.color,
+                            fontWeight: FontWeight.w800,
+                          ),
+                ),
+                SizedBox(height: 4.h),
+                Text(
+                  status.detail,
+                  style: Theme.of(context).primaryTextTheme.bodySmall!.copyWith(
+                        color: SECONDARY_TEXT_COLOR,
+                        height: 1.35,
+                      ),
+                ),
+              ],
+            ),
+          ),
+          IconButton(
+            onPressed: status.isLoading ? null : onRefresh,
+            visualDensity: VisualDensity.compact,
+            icon: status.isLoading
+                ? SizedBox(
+                    width: 16.w,
+                    height: 16.w,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: status.color,
+                    ),
+                  )
+                : Icon(
+                    Icons.refresh,
+                    size: 18.w,
+                    color: status.color,
+                  ),
+          ),
+        ],
       ),
     );
   }
